@@ -117,9 +117,9 @@ class ApiHubClient:
         self.logger.info(
             "Waiting for completion. Polling every %d seconds", polling_interval
         )
-        start_time = time.time()
+        deadline = time.monotonic() + timeout
 
-        while time.time() - start_time < timeout:
+        while time.monotonic() < deadline:
             status_result = self.get_status(file_hash)
             status = status_result.get("status")
             self.logger.info("Current status: %s", status)
@@ -134,7 +134,10 @@ class ApiHubClient:
                     None,
                 )
 
-            time.sleep(polling_interval)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(polling_interval, remaining))
 
         # If we reach here, we've timed out
         raise ApiHubClientException(
