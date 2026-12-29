@@ -187,9 +187,9 @@ class GenericUnstractClient:
         self.logger.info(
             "Waiting for completion. Polling every %d seconds", polling_interval
         )
-        start_time = time.time()
+        deadline = time.monotonic() + timeout
 
-        while time.time() - start_time < timeout:
+        while time.monotonic() < deadline:
             result = self.get_result(endpoint, execution_id)
             status = result.get("status")
             self.logger.info("Current status: %s", status)
@@ -215,7 +215,10 @@ class GenericUnstractClient:
                 # For unknown status, assume it's still processing
                 self.logger.debug("Unknown status: %s, continuing to poll", status)
 
-            time.sleep(polling_interval)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(polling_interval, remaining))
 
         # If we reach here, we've timed out
         raise ApiHubClientException(

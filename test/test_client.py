@@ -5,6 +5,7 @@ from unittest.mock import mock_open, patch
 
 import pytest
 import requests_mock
+
 from apihub_client.client import ApiHubClient, ApiHubClientException
 
 
@@ -469,13 +470,11 @@ class TestApiHubClient:
                 status_code=200,
             )
 
-            with patch("time.sleep"):
-                # Use return_value instead of side_effect for timeout simulation
-                with patch("time.time") as mock_time:
-                    # First call returns 0, subsequent calls return 601 (timeout)
-                    mock_time.side_effect = [0, 601]
-                    with pytest.raises(ApiHubClientException) as exc_info:
-                        client.wait_for_complete("timeout_hash", timeout=600)
+            with patch("apihub_client.client.time") as mock_time:
+                # First call returns 0, next returns 601 (timeout).
+                mock_time.monotonic.side_effect = [0, 601]
+                with pytest.raises(ApiHubClientException) as exc_info:
+                    client.wait_for_complete("timeout_hash", timeout=600)
 
             assert "Timeout waiting for completion" in exc_info.value.message
             assert "timeout_hash" in exc_info.value.message
