@@ -171,9 +171,9 @@ class DocSplitterClient:
         self.logger.info(
             "Waiting for completion. Polling every %d seconds", polling_interval
         )
-        start_time = time.time()
+        deadline = time.monotonic() + timeout
 
-        while time.time() - start_time < timeout:
+        while time.monotonic() < deadline:
             status_result = self.get_job_status(job_id)
             # Extract status from nested data structure
             if "data" in status_result and isinstance(status_result["data"], dict):
@@ -192,7 +192,10 @@ class DocSplitterClient:
                     None,
                 )
 
-            time.sleep(polling_interval)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(polling_interval, remaining))
 
         # If we reach here, we've timed out
         raise ApiHubClientException(
